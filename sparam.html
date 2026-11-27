@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Valeo – GMSL2 S-Parameter Channel Compliance Validator</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --valeo-dark: #002D3A;
+    --valeo-darker: #001B24;
+    --valeo-green: #80C342;
+    --bg-main: #F3F6F8;
+    --card-bg: #FFFFFF;
+    --border-col: #D6DFE5;
+    --text-main: #1A242B;
+    --text-muted: #5A6B75;
+    --pass-bg: #D4EDDA;
+    --pass-fg: #007E33;
+    --fail-bg: #F8D7DA;
+    --fail-fg: #B81D13;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  body { margin: 0; background: var(--bg-main); color: var(--text-main); }
+
+  /* Header Banner */
+  .header-banner {
+    background: var(--valeo-dark);
+    color: #fff;
+    padding: 12px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  }
+  .brand-box { display: flex; align-items: center; gap: 16px; }
+  .valeo-logo {
+    color: var(--valeo-green);
+    font-family: 'Arial Black', sans-serif;
+    font-style: italic;
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+  }
+  .app-title { font-size: 19px; font-weight: 700; }
+  .app-sub { font-size: 12px; color: #B0BEC5; margin-top: 2px; }
+  .status-badges { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .badge-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    background: var(--valeo-darker);
+    border: 1px solid #455A64;
+    color: #FFC107;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .badge.ok { border-color: var(--valeo-green); color: var(--valeo-green); }
+  .badge.err { border-color: #FF5252; color: #FF5252; }
+  .portb-note { font-size: 11px; color: #B0BEC5; font-style: italic; }
+
+  /* Tabs Navigation */
+  .tab-bar {
+    display: flex;
+    flex-wrap: wrap;
+    background: #E4EBEF;
+    border-bottom: 2px solid var(--valeo-dark);
+    padding: 6px 12px 0 12px;
+    gap: 4px;
+  }
+  .tab-btn {
+    background: #CFD9DF;
+    border: 1px solid #B8C7D0;
+    border-bottom: none;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #263238;
+    border-radius: 6px 6px 0 0;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .tab-btn:hover:not(:disabled) { background: #DCE5EA; }
+  .tab-btn.active {
+    background: var(--card-bg);
+    color: var(--valeo-dark);
+    border-top: 3px solid var(--valeo-green);
+  }
+  .tab-btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+
+  /* Main Container */
+  .container { padding: 14px 18px; max-width: 1480px; margin: 0 auto; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-col);
+    border-radius: 7px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--valeo-dark);
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #E8EEF2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-2-asym { display: grid; grid-template-columns: 430px 1fr; gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 1050px) {
+    .grid-2, .grid-2-asym, .grid-4 { grid-template-columns: 1fr; }
+  }
+
+  .form-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+  label { font-size: 12.5px; font-weight: 600; color: #263238; }
+  input[type="text"], input[type="number"], select, textarea {
+    padding: 6px 9px;
+    border: 1px solid #B8C7D0;
+    border-radius: 4px;
+    font-size: 13px;
+    background: #fff;
+  }
+  input.mono, textarea.mono { font-family: 'Consolas', monospace; }
+
+  button.btn {
+    padding: 7px 14px;
+    border-radius: 5px;
+    border: 1px solid #90A4AE;
+    background: #ECEFF1;
+    color: #1A242B;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  button.btn:hover:not(:disabled) { filter: brightness(0.95); }
+  button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.btn-primary { background: var(--valeo-dark); color: #fff; border-color: var(--valeo-dark); }
+  button.btn-green { background: #E8F5E9; color: #1B5E20; border-color: #81C784; }
+  button.btn-red { background: #FFEBEE; color: #B71C1C; border-color: #E57373; }
+  button.btn-blue { background: #E3F2FD; color: #0D47A1; border-color: #64B5F6; }
+
+  .log-box {
+    background: #1E1E1E;
+    color: #E8EAED;
+    font-family: 'Consolas', monospace;
+    font-size: 12px;
+    padding: 10px;
+    border-radius: 5px;
+    height: 270px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.4;
+  }
+
+  .led {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid #333;
+    vertical-align: middle;
+  }
+  .led-green { background: #00C853; }
+  .led-red { background: #FF1744; }
+  .led-amber { background: #FFC107; }
+  .led-gray { background: #78909C; }
+
+  .verdict-pill {
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .verdict-pass { background: var(--pass-bg); color: var(--pass-fg); }
+  .verdict-fail { background: var(--fail-bg); color: var(--fail-fg); }
+  .verdict-warn { background: #FEF3C7; color: #B45309; }
+
+  progress { width: 100%; height: 14px; accent-color: var(--valeo-green); }
+
+  table.data-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.data-tbl th {
+    background: var(--valeo-dark);
+    color: #fff;
+    padding: 7px 8px;
+    text-align: center;
+  }
+  table.data-tbl td {
+    border: 1px solid #D6DFE5;
+    padding: 6px 8px;
+    text-align: center;
+  }
+  tr.row-pass { background: #D4EDDA; color: #155724; font-weight: 600; }
+  tr.row-fail { background: #F8D7DA; color: #721C24; font-weight: 600; }
+
+  .psu-meter {
+    background: #0D1B22;
+    color: #fff;
+    padding: 12px 16px;
+    border-radius: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .meter-val-v { font-family: 'Consolas', monospace; font-size: 24px; font-weight: 700; color: #80C342; }
+  .meter-val-i { font-family: 'Consolas', monospace; font-size: 24px; font-weight: 700; color: #4FC3F7; }
+  .meter-val-p { font-family: 'Consolas', monospace; font-size: 18px; font-weight: 700; color: #FFD54F; }
+  .meter-lbl { font-size: 10px; color: #90A4AE; font-weight: 700; letter-spacing: 0.5px; }
+
+  .webserial-warn {
+    background: #FFF3CD;
+    border: 1px solid #FFCA28;
+    color: #664D03;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="header-banner">
+  <div class="brand-box">
+    <div class="valeo-logo">Valeo</div>
+    <div>
+      <div class="app-title">GMSL2 Pulse <span style="font-size:12px; color:#80C342;">(S-Parameter Channel Compliance Validator)</span></div>
+      <div class="app-sub">Insertion Loss (S21/SDD21) &amp; Return Loss (S11/SDD11) Offline VNA Analyzer</div>
+    </div>
+  </div>
+  <div class="status-badges">
+    <div class="badge-row">
+      <span class="badge ok">Mode: Standalone Offline Analyzer</span>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="tab-panel active" id="tab-sparam">
+    <div class="card">
+      <div class="card-title">S-Parameter CSV Loader &amp; GMSL2 Specification Settings (Offline Mode — Works in Any Browser)</div>
+      <div class="form-row">
+        <label>Test Level:</label>
+        <select id="selSparamLevel">
+          <option value="System Level">System Level</option>
+          <option value="PCB Level">PCB Level</option>
+        </select>
+        <label>GMSL2 Data Rate:</label>
+        <select id="selSparamRate">
+          <option value="6 Gbps" selected>6 Gbps</option>
+          <option value="3 Gbps">3 Gbps</option>
+        </select>
+        <label>Frequency Axis:</label>
+        <select id="selSparamScale">
+          <option value="linear">Linear (MHz)</option>
+          <option value="logarithmic">Logarithmic (MHz)</option>
+        </select>
+        <label>Sample ID:</label><input type="text" id="inSparamSample" style="width:110px;" />
+        <label>Harness:</label><input type="text" id="inSparamHarness" style="width:100px;" />
+        <button class="btn btn-blue" id="btnExportSparamXls" disabled>Export XLS Report</button>
+      </div>
+      <div class="form-row" style="margin-bottom:0;">
+        <label>Insertion Loss (.csv):</label><input type="file" id="fileSparamIl" accept=".csv" />
+        <label>Return Loss (.csv):</label><input type="file" id="fileSparamRl" accept=".csv" />
+        <button class="btn" id="btnClearSparam">Clear</button>
+      </div>
+    </div>
+
+    <div class="grid-2-asym">
+      <div>
+        <div class="card">
+          <div class="card-title">GMSL2 Channel Specification Verdict</div>
+          <div id="lblSparamSpec" style="font-size:12.5px; font-weight:700; color:#002D3A; margin-bottom:8px;">
+            Active Limit Mask: System Level | GMSL2 6 Gbps (Eval: 2 - 3500 MHz)
+          </div>
+          <div style="margin-bottom:8px;">
+            <b>Insertion Loss:</b> <span id="lblSparamIlStat" class="verdict-pill">NOT LOADED</span>
+            <div id="lblSparamIlDet" style="font-size:12px; color:#555; margin-top:3px;">Worst Margin: ---</div>
+          </div>
+          <div style="margin-bottom:8px;">
+            <b>Return Loss:</b> <span id="lblSparamRlStat" class="verdict-pill">NOT LOADED</span>
+            <div id="lblSparamRlDet" style="font-size:12px; color:#555; margin-top:3px;">Worst Margin: ---</div>
+          </div>
+          <hr style="border:none; border-top:1px solid #E0E6EA;" />
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <b>FINAL S-PARAM VERDICT:</b>
+            <span id="lblSparamOverall" class="verdict-pill">---</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>S-Parameter Analysis Log</span><button class="btn" onclick="clearLog('logSparam')">Clear Log</button></div>
+          <div class="log-box" id="logSparam" style="height:220px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">S-Parameters Result vs GMSL2 Limit Masks</div>
+        <div style="height:230px; margin-bottom:14px;"><canvas id="chartSparamIl"></canvas></div>
+        <div style="height:230px;"><canvas id="chartSparamRl"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+
+</div>
+
+<script>
+if (typeof Chart === "undefined") {
+  window.Chart = class DummyChart {
+    constructor() { this.data = { labels: [], datasets: [] }; this.options = { scales: { x: {}, y: {} } }; }
+    update() {}
+  };
+}
+
+const state = {
+  sparamIl: null,
+  sparamRl: null,
+};
+
+function appendLog(boxId, msg) {
+  const el = document.getElementById(boxId);
+  if (!el) return;
+  const ts = new Date().toTimeString().split(" ")[0];
+  el.textContent += `[${ts}] ${msg}\n`;
+  el.scrollTop = el.scrollHeight;
+}
+function clearLog(boxId) {
+  const el = document.getElementById(boxId);
+  if (el) el.textContent = "";
+}
+
+// =============================================================================
+// OFFLINE S-PARAMETER ANALYZER
+// =============================================================================
+function computeSparamLimit(level, rate, param, fMhz) {
+  const fHz = fMhz * 1e6;
+  if (param === "IL") {
+    if (level === "System Level" && rate === "3 Gbps") {
+      return -((fMhz <= 5 ? 7.7 : 5.7) + 0.27 * Math.sqrt(Math.max(0, fHz * 1e-6)) + 2.2 * (fHz * 1e-9));
+    }
+    if (level === "System Level" && rate === "6 Gbps") {
+      return fMhz <= 500
+        ? -(3.2 + 0.25 * Math.sqrt(Math.max(0, fHz * 1e-6)) + 0.64 * (fHz * 1e-9))
+        : -(2.74 + 0.25 * Math.sqrt(Math.max(0, fHz * 1e-6)) + 1.56 * (fHz * 1e-9));
+    }
+    if (level === "PCB Level" && rate === "3 Gbps") return fMhz <= 5 ? -3.0 : -2.0;
+    return fMhz <= 500 ? -0.85 : (-0.62 - 0.46 * (fHz * 1e-9));
+  } else {
+    if (fMhz <= 10) return -6.0 - 0.9 * (fHz * 1e-6);
+    if (fMhz <= 200) return -(14.2 + 0.28 * Math.sqrt(Math.max(0, fHz * 1e-6)) + 0.8 * (fHz * 1e-9));
+    if (fMhz <= 400) return -18.3 + 0.02 * ((fHz * 1e-6) - 200);
+    if (fMhz <= 1500) return 5.7e-3 * (fHz * 1e-6) - 16.6;
+    return -8.0;
+  }
+}
+
+function parseVnaCsv(text, filename) {
+  const rows = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const c = raw.split(",").map(s => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
+    if (!c.length || c[0].startsWith("#") || c[0].startsWith("//")) continue;
+    const f = parseFloat(c[0]), v1 = parseFloat(c[1]);
+    if (!isNaN(f) && !isNaN(v1)) {
+      const v2 = c.length >= 3 ? parseFloat(c[2]) : NaN;
+      rows.push({ f, v1, v2: !isNaN(v2) ? v2 : null });
+    }
+  }
+  if (rows.length < 2) throw new Error(`No valid data rows in ${filename}`);
+  const maxF = Math.max(...rows.map(r => r.f));
+  const scale = maxF > 1e6 ? 1e-6 : (maxF < 100 ? 1e3 : 1);
+  rows.forEach(r => r.fMhz = r.f * scale);
+  rows.sort((a, b) => a.fMhz - b.fMhz);
+  return { filename, rows };
+}
+
+const chartSparamIl = new Chart(document.getElementById("chartSparamIl"), {
+  type: "line",
+  data: { datasets: [] },
+  options: { responsive: true, maintainAspectRatio: false, elements: { point: { radius: 0 } }, scales: { x: { type: "linear", title: { display: true, text: "Frequency [MHz]" } }, y: { min: -26, max: 0.5, title: { display: true, text: "IL [dB]" } } } }
+});
+const chartSparamRl = new Chart(document.getElementById("chartSparamRl"), {
+  type: "line",
+  data: { datasets: [] },
+  options: { responsive: true, maintainAspectRatio: false, elements: { point: { radius: 0 } }, scales: { x: { type: "linear", title: { display: true, text: "Frequency [MHz]" } }, y: { min: -45, max: 0, title: { display: true, text: "RL [dB]" } } } }
+});
+
+function recomputeSparam() {
+  const level = document.getElementById("selSparamLevel").value;
+  const rate = document.getElementById("selSparamRate").value;
+  const scaleType = document.getElementById("selSparamScale").value;
+  const maxF = rate === "6 Gbps" ? 3500 : 2000;
+  document.getElementById("lblSparamSpec").textContent = `Active Limit Mask: ${level} | GMSL2 ${rate} (Eval: 2 - ${maxF} MHz)`;
+
+  const gridF = [];
+  for (let f = 2; f <= maxF; f += (maxF - 2) / 400) gridF.push(f);
+  const ilLimPts = gridF.map(f => ({ x: f, y: computeSparamLimit(level, rate, "IL", f) }));
+  const rlLimPts = gridF.map(f => ({ x: f, y: computeSparamLimit(level, rate, "RL", f) }));
+
+  const ilDs = [{ label: `${level} ${rate} Limit`, data: ilLimPts, borderColor: "#D32F2F", borderDash: [6, 4], borderWidth: 2 }];
+  const rlDs = [{ label: `${level} ${rate} Limit`, data: rlLimPts, borderColor: "#D32F2F", borderDash: [6, 4], borderWidth: 2 }];
+
+  let ilOk = null, rlOk = null;
+  if (state.sparamIl) {
+    const pts = state.sparamIl.rows.map(r => ({ x: r.fMhz, y: r.v1 }));
+    ilDs.push({ label: state.sparamIl.filename, data: pts, borderColor: "#0277BD", borderWidth: 1.8 });
+    let worstM = Infinity, worstF = 0;
+    for (const r of state.sparamIl.rows) {
+      if (r.fMhz >= 2 && r.fMhz <= maxF) {
+        const m = r.v1 - computeSparamLimit(level, rate, "IL", r.fMhz);
+        if (m < worstM) { worstM = m; worstF = r.fMhz; }
+      }
+    }
+    ilOk = worstM >= 0;
+    const el = document.getElementById("lblSparamIlStat");
+    el.textContent = `${ilOk ? "PASS" : "FAIL"} (${worstM.toFixed(2)} dB)`;
+    el.className = "verdict-pill " + (ilOk ? "verdict-pass" : "verdict-fail");
+    document.getElementById("lblSparamIlDet").textContent = `Worst Margin: ${worstM.toFixed(2)} dB @ ${worstF.toFixed(1)} MHz`;
+  }
+
+  if (state.sparamRl) {
+    const pts = state.sparamRl.rows.map(r => ({ x: r.fMhz, y: r.v1 }));
+    rlDs.push({ label: state.sparamRl.filename, data: pts, borderColor: "#00695C", borderWidth: 1.8 });
+    let worstM = Infinity, worstF = 0;
+    for (const r of state.sparamRl.rows) {
+      if (r.fMhz >= 2 && r.fMhz <= maxF) {
+        const m = computeSparamLimit(level, rate, "RL", r.fMhz) - r.v1;
+        if (m < worstM) { worstM = m; worstF = r.fMhz; }
+      }
+    }
+    rlOk = worstM >= 0;
+    const el = document.getElementById("lblSparamRlStat");
+    el.textContent = `${rlOk ? "PASS" : "FAIL"} (${worstM.toFixed(2)} dB)`;
+    el.className = "verdict-pill " + (rlOk ? "verdict-pass" : "verdict-fail");
+    document.getElementById("lblSparamRlDet").textContent = `Worst Margin: ${worstM.toFixed(2)} dB @ ${worstF.toFixed(1)} MHz`;
+  }
+
+  if (ilOk !== null || rlOk !== null) {
+    const allOk = (ilOk !== false) && (rlOk !== false);
+    const ov = document.getElementById("lblSparamOverall");
+    ov.textContent = allOk ? "PASS (COMPLIANT)" : "FAIL (NON-COMPLIANT)";
+    ov.className = "verdict-pill " + (allOk ? "verdict-pass" : "verdict-fail");
+    document.getElementById("btnExportSparamXls").disabled = false;
+  }
+
+  chartSparamIl.options.scales.x.type = scaleType;
+  chartSparamRl.options.scales.x.type = scaleType;
+  chartSparamIl.data.datasets = ilDs;
+  chartSparamRl.data.datasets = rlDs;
+  chartSparamIl.update();
+  chartSparamRl.update();
+}
+
+document.getElementById("fileSparamIl").addEventListener("change", async ev => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  try {
+    const parsed = parseVnaCsv(await f.text(), f.name);
+    state.sparamIl = parsed;
+    appendLog("logSparam", `Loaded Insertion Loss: ${f.name} (${parsed.rows.length} pts)`);
+    if (parsed.rows.some(r => r.v2 !== null && Math.abs(r.v2) > 1e-12) && !state.sparamRl) {
+      state.sparamRl = { filename: `${f.name} (Col 3)`, rows: parsed.rows.map(r => ({ fMhz: r.fMhz, v1: r.v2 })) };
+      appendLog("logSparam", "Mapped 3rd column to Return Loss.");
+    }
+    recomputeSparam();
+  } catch (e) { alert(e.message); }
+});
+
+document.getElementById("fileSparamRl").addEventListener("change", async ev => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  try {
+    state.sparamRl = parseVnaCsv(await f.text(), f.name);
+    appendLog("logSparam", `Loaded Return Loss: ${f.name} (${state.sparamRl.rows.length} pts)`);
+    recomputeSparam();
+  } catch (e) { alert(e.message); }
+});
+
+["selSparamLevel", "selSparamRate", "selSparamScale"].forEach(id => {
+  document.getElementById(id).addEventListener("change", recomputeSparam);
+});
+recomputeSparam();
+
+
+
+// =============================================================================
+// S-PARAMETERS & TDR EXCEL EXPORTS + CLEAR
+// =============================================================================
+document.getElementById("btnClearSparam").addEventListener("click", () => {
+  state.sparamIl = null;
+  state.sparamRl = null;
+  document.getElementById("fileSparamIl").value = "";
+  document.getElementById("fileSparamRl").value = "";
+  document.getElementById("btnExportSparamXls").disabled = true;
+  document.getElementById("lblSparamIlStat").textContent = "NOT LOADED";
+  document.getElementById("lblSparamIlStat").className = "verdict-pill";
+  document.getElementById("lblSparamRlStat").textContent = "NOT LOADED";
+  document.getElementById("lblSparamRlStat").className = "verdict-pill";
+  document.getElementById("lblSparamOverall").textContent = "---";
+  document.getElementById("lblSparamOverall").className = "verdict-pill";
+  recomputeSparam();
+});
+
+document.getElementById("btnExportSparamXls").addEventListener("click", () => {
+  if (typeof XLSX === "undefined") return;
+  const level = document.getElementById("selSparamLevel").value;
+  const rate = document.getElementById("selSparamRate").value;
+  const maxF = rate === "6 Gbps" ? 3500 : 2000;
+  const wb = XLSX.utils.book_new();
+  const summary = [
+    ["GMSL2 - S-PARAMETER VALIDATION REPORT"],
+    ["Standard", `${level} | GMSL2 ${rate}`],
+    ["Sample ID", document.getElementById("inSparamSample").value || "N/A"],
+    ["Harness", document.getElementById("inSparamHarness").value || "N/A"],
+    ["Overall Verdict", document.getElementById("lblSparamOverall").textContent],
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), "Summary");
+  if (state.sparamIl) {
+    const ilRows = [["Freq [MHz]", "Measured IL [dB]", "Limit [dB]", "Margin [dB]"]];
+    for (const r of state.sparamIl.rows) {
+      if (r.fMhz >= 2 && r.fMhz <= maxF) {
+        const lim = computeSparamLimit(level, rate, "IL", r.fMhz);
+        ilRows.push([+r.fMhz.toFixed(3), +r.v1.toFixed(3), +lim.toFixed(3), +(r.v1 - lim).toFixed(3)]);
+      }
+    }
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ilRows), "Insertion_Loss");
+  }
+  if (state.sparamRl) {
+    const rlRows = [["Freq [MHz]", "Measured RL [dB]", "Limit [dB]", "Margin [dB]"]];
+    for (const r of state.sparamRl.rows) {
+      if (r.fMhz >= 2 && r.fMhz <= maxF) {
+        const lim = computeSparamLimit(level, rate, "RL", r.fMhz);
+        rlRows.push([+r.fMhz.toFixed(3), +r.v1.toFixed(3), +lim.toFixed(3), +(lim - r.v1).toFixed(3)]);
+      }
+    }
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rlRows), "Return_Loss");
+  }
+  XLSX.writeFile(wb, `Valeo_GMSL2_SParam_Report_${Date.now()}.xlsx`);
+});
+
+
+</script>
+</body>
+</html>

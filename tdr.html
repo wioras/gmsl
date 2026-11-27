@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Valeo – GMSL2 TDR Impedance Compliance Validator</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --valeo-dark: #002D3A;
+    --valeo-darker: #001B24;
+    --valeo-green: #80C342;
+    --bg-main: #F3F6F8;
+    --card-bg: #FFFFFF;
+    --border-col: #D6DFE5;
+    --text-main: #1A242B;
+    --text-muted: #5A6B75;
+    --pass-bg: #D4EDDA;
+    --pass-fg: #007E33;
+    --fail-bg: #F8D7DA;
+    --fail-fg: #B81D13;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  body { margin: 0; background: var(--bg-main); color: var(--text-main); }
+
+  /* Header Banner */
+  .header-banner {
+    background: var(--valeo-dark);
+    color: #fff;
+    padding: 12px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  }
+  .brand-box { display: flex; align-items: center; gap: 16px; }
+  .valeo-logo {
+    color: var(--valeo-green);
+    font-family: 'Arial Black', sans-serif;
+    font-style: italic;
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+  }
+  .app-title { font-size: 19px; font-weight: 700; }
+  .app-sub { font-size: 12px; color: #B0BEC5; margin-top: 2px; }
+  .status-badges { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .badge-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    background: var(--valeo-darker);
+    border: 1px solid #455A64;
+    color: #FFC107;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .badge.ok { border-color: var(--valeo-green); color: var(--valeo-green); }
+  .badge.err { border-color: #FF5252; color: #FF5252; }
+  .portb-note { font-size: 11px; color: #B0BEC5; font-style: italic; }
+
+  /* Tabs Navigation */
+  .tab-bar {
+    display: flex;
+    flex-wrap: wrap;
+    background: #E4EBEF;
+    border-bottom: 2px solid var(--valeo-dark);
+    padding: 6px 12px 0 12px;
+    gap: 4px;
+  }
+  .tab-btn {
+    background: #CFD9DF;
+    border: 1px solid #B8C7D0;
+    border-bottom: none;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #263238;
+    border-radius: 6px 6px 0 0;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .tab-btn:hover:not(:disabled) { background: #DCE5EA; }
+  .tab-btn.active {
+    background: var(--card-bg);
+    color: var(--valeo-dark);
+    border-top: 3px solid var(--valeo-green);
+  }
+  .tab-btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+
+  /* Main Container */
+  .container { padding: 14px 18px; max-width: 1480px; margin: 0 auto; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-col);
+    border-radius: 7px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--valeo-dark);
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #E8EEF2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-2-asym { display: grid; grid-template-columns: 430px 1fr; gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 1050px) {
+    .grid-2, .grid-2-asym, .grid-4 { grid-template-columns: 1fr; }
+  }
+
+  .form-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+  label { font-size: 12.5px; font-weight: 600; color: #263238; }
+  input[type="text"], input[type="number"], select, textarea {
+    padding: 6px 9px;
+    border: 1px solid #B8C7D0;
+    border-radius: 4px;
+    font-size: 13px;
+    background: #fff;
+  }
+  input.mono, textarea.mono { font-family: 'Consolas', monospace; }
+
+  button.btn {
+    padding: 7px 14px;
+    border-radius: 5px;
+    border: 1px solid #90A4AE;
+    background: #ECEFF1;
+    color: #1A242B;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  button.btn:hover:not(:disabled) { filter: brightness(0.95); }
+  button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.btn-primary { background: var(--valeo-dark); color: #fff; border-color: var(--valeo-dark); }
+  button.btn-green { background: #E8F5E9; color: #1B5E20; border-color: #81C784; }
+  button.btn-red { background: #FFEBEE; color: #B71C1C; border-color: #E57373; }
+  button.btn-blue { background: #E3F2FD; color: #0D47A1; border-color: #64B5F6; }
+
+  .log-box {
+    background: #1E1E1E;
+    color: #E8EAED;
+    font-family: 'Consolas', monospace;
+    font-size: 12px;
+    padding: 10px;
+    border-radius: 5px;
+    height: 270px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.4;
+  }
+
+  .led {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid #333;
+    vertical-align: middle;
+  }
+  .led-green { background: #00C853; }
+  .led-red { background: #FF1744; }
+  .led-amber { background: #FFC107; }
+  .led-gray { background: #78909C; }
+
+  .verdict-pill {
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .verdict-pass { background: var(--pass-bg); color: var(--pass-fg); }
+  .verdict-fail { background: var(--fail-bg); color: var(--fail-fg); }
+  .verdict-warn { background: #FEF3C7; color: #B45309; }
+
+  progress { width: 100%; height: 14px; accent-color: var(--valeo-green); }
+
+  table.data-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.data-tbl th {
+    background: var(--valeo-dark);
+    color: #fff;
+    padding: 7px 8px;
+    text-align: center;
+  }
+  table.data-tbl td {
+    border: 1px solid #D6DFE5;
+    padding: 6px 8px;
+    text-align: center;
+  }
+  tr.row-pass { background: #D4EDDA; color: #155724; font-weight: 600; }
+  tr.row-fail { background: #F8D7DA; color: #721C24; font-weight: 600; }
+
+  .psu-meter {
+    background: #0D1B22;
+    color: #fff;
+    padding: 12px 16px;
+    border-radius: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .meter-val-v { font-family: 'Consolas', monospace; font-size: 24px; font-weight: 700; color: #80C342; }
+  .meter-val-i { font-family: 'Consolas', monospace; font-size: 24px; font-weight: 700; color: #4FC3F7; }
+  .meter-val-p { font-family: 'Consolas', monospace; font-size: 18px; font-weight: 700; color: #FFD54F; }
+  .meter-lbl { font-size: 10px; color: #90A4AE; font-weight: 700; letter-spacing: 0.5px; }
+
+  .webserial-warn {
+    background: #FFF3CD;
+    border: 1px solid #FFCA28;
+    color: #664D03;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="header-banner">
+  <div class="brand-box">
+    <div class="valeo-logo">Valeo</div>
+    <div>
+      <div class="app-title">GMSL2 Pulse <span style="font-size:12px; color:#80C342;">(TDR Impedance Compliance Validator)</span></div>
+      <div class="app-sub">Informational Characteristic Impedance Check: 50 &Omega; &plusmn; 10% [45–55 &Omega;]</div>
+    </div>
+  </div>
+  <div class="status-badges">
+    <div class="badge-row">
+      <span class="badge ok">Mode: Standalone Offline Analyzer</span>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="tab-panel active" id="tab-tdr">
+    <div class="card">
+      <div class="card-title">GMSL2 TDR Impedance Compliance Validator (Informational: 50 &Omega; &plusmn; 10% [45–55 &Omega;])</div>
+      <div class="form-row" style="margin-bottom:0;">
+        <label>TDR Trace (.csv):</label><input type="file" id="fileTdrCsv" accept=".csv" />
+        <label>Sample ID:</label><input type="text" id="inTdrSample" style="width:110px;" />
+        <label><input type="checkbox" id="chkTdrWin" /> Filter Window [ns]:</label>
+        <input type="number" id="inTdrTmin" value="-2.0" step="0.5" style="width:70px;" />
+        <span>to</span>
+        <input type="number" id="inTdrTmax" value="8.0" step="0.5" style="width:70px;" />
+        <button class="btn" id="btnApplyTdrWin">Apply</button>
+        <button class="btn btn-blue" id="btnExportTdrXls" disabled>Export XLS Report</button>
+      </div>
+    </div>
+
+    <div class="grid-2-asym">
+      <div>
+        <div class="card">
+          <div class="card-title">TDR Impedance Advisory Summary (Informational)</div>
+          <div style="font-size:12.5px; line-height:1.9;">
+            <div><b>Minimum Impedance (Zmin):</b> <span id="lblTdrZmin" class="mono">---</span></div>
+            <div><b>Maximum Impedance (Zmax):</b> <span id="lblTdrZmax" class="mono">---</span></div>
+            <hr style="border:none; border-top:1px solid #E0E6EA;" />
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <b>ADVISORY STATUS:</b>
+              <span id="lblTdrStatus" class="verdict-pill">---</span>
+            </div>
+            <div style="font-size:11.5px; color:#666; font-style:italic; margin-top:6px;">
+              Informational check only — excursions outside 45–55 &Omega; are flagged as INFO, never hard FAIL.
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>TDR Analysis Log</span><button class="btn" onclick="clearLog('logTdr')">Clear Log</button></div>
+          <div class="log-box" id="logTdr" style="height:240px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">TDR Characteristic vs GMSL2 Specification</div>
+        <div style="height:430px;"><canvas id="chartTdr"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+
+</div>
+
+<script>
+if (typeof Chart === "undefined") {
+  window.Chart = class DummyChart {
+    constructor() { this.data = { labels: [], datasets: [] }; this.options = { scales: { x: {}, y: {} } }; }
+    update() {}
+  };
+}
+
+const state = {
+  tdrData: null,
+};
+
+function appendLog(boxId, msg) {
+  const el = document.getElementById(boxId);
+  if (!el) return;
+  const ts = new Date().toTimeString().split(" ")[0];
+  el.textContent += `[${ts}] ${msg}\n`;
+  el.scrollTop = el.scrollHeight;
+}
+function clearLog(boxId) {
+  const el = document.getElementById(boxId);
+  if (el) el.textContent = "";
+}
+
+// =============================================================================
+// OFFLINE TDR ANALYZER
+// =============================================================================
+const chartTdr = new Chart(document.getElementById("chartTdr"), {
+  type: "line",
+  data: { datasets: [] },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    elements: { point: { radius: 0 } },
+    scales: {
+      x: { type: "linear", title: { display: true, text: "Time [ns]" } },
+      y: { min: 38, max: 62, title: { display: true, text: "Impedance [Ohm]" } }
+    }
+  }
+});
+
+function recomputeTdr() {
+  if (!state.tdrData) return;
+  const useW = document.getElementById("chkTdrWin").checked;
+  const tMin = parseFloat(document.getElementById("inTdrTmin").value);
+  const tMax = parseFloat(document.getElementById("inTdrTmax").value);
+  const evPts = useW ? state.tdrData.rows.filter(r => r.tNs >= tMin && r.tNs <= tMax) : state.tdrData.rows;
+  if (!evPts.length) return;
+
+  let zMin = Infinity, tAtMin = 0, zMax = -Infinity, tAtMax = 0, outCnt = 0;
+  for (const p of evPts) {
+    if (p.z < zMin) { zMin = p.z; tAtMin = p.tNs; }
+    if (p.z > zMax) { zMax = p.z; tAtMax = p.tNs; }
+    if (p.z < 45 || p.z > 55) outCnt++;
+  }
+  document.getElementById("lblTdrZmin").textContent = `${zMin.toFixed(2)} Ohm @ ${tAtMin.toFixed(2)} ns`;
+  document.getElementById("lblTdrZmax").textContent = `${zMax.toFixed(2)} Ohm @ ${tAtMax.toFixed(2)} ns`;
+  const stEl = document.getElementById("lblTdrStatus");
+  stEl.textContent = outCnt === 0 ? "WITHIN 50 Ohm +/-10% (INFO)" : "OUTSIDE +/-10% BAND (INFO)";
+  stEl.className = "verdict-pill " + (outCnt === 0 ? "verdict-pass" : "verdict-warn");
+  document.getElementById("btnExportTdrXls").disabled = false;
+
+  const x0 = state.tdrData.rows[0].tNs, x1 = state.tdrData.rows[state.tdrData.rows.length - 1].tNs;
+  chartTdr.data.datasets = [
+    { label: "Upper Limit (55 Ohm)", data: [{ x: x0, y: 55 }, { x: x1, y: 55 }], borderColor: "#2E7D32", borderDash: [5, 5], borderWidth: 1.5 },
+    { label: "Nominal (50 Ohm)", data: [{ x: x0, y: 50 }, { x: x1, y: 50 }], borderColor: "#66BB6A", borderDash: [2, 4], borderWidth: 1.2 },
+    { label: "Lower Limit (45 Ohm)", data: [{ x: x0, y: 45 }, { x: x1, y: 45 }], borderColor: "#2E7D32", borderDash: [5, 5], borderWidth: 1.5 },
+    { label: state.tdrData.filename, data: state.tdrData.rows.map(r => ({ x: r.tNs, y: r.z })), borderColor: "#0277BD", borderWidth: 1.8 },
+  ];
+  chartTdr.options.scales.y.min = Math.min(38, zMin - 3);
+  chartTdr.options.scales.y.max = Math.max(62, zMax + 3);
+  chartTdr.update();
+}
+
+document.getElementById("fileTdrCsv").addEventListener("change", async ev => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  try {
+    const rows = [];
+    for (const raw of (await f.text()).split(/\r?\n/)) {
+      const c = raw.split(",").map(s => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
+      if (!c.length || c[0].startsWith("#")) continue;
+      const t = parseFloat(c[0]), z = parseFloat(c[1]);
+      if (!isNaN(t) && !isNaN(z)) rows.push({ t, z });
+    }
+    if (rows.length < 2) throw new Error("Invalid TDR CSV file");
+    const maxT = Math.max(...rows.map(r => Math.abs(r.t)));
+    const mult = maxT < 1e-3 ? 1e9 : (maxT < 1 ? 1e3 : 1);
+    rows.forEach(r => r.tNs = r.t * mult);
+    rows.sort((a, b) => a.tNs - b.tNs);
+    state.tdrData = { filename: f.name, rows };
+    appendLog("logTdr", `Loaded TDR trace: ${f.name} (${rows.length} pts)`);
+    recomputeTdr();
+  } catch (e) { alert(e.message); }
+});
+document.getElementById("btnApplyTdrWin").addEventListener("click", recomputeTdr);
+
+
+
+document.getElementById("btnExportTdrXls").addEventListener("click", () => {
+  if (!state.tdrData || typeof XLSX === "undefined") return;
+  const wb = XLSX.utils.book_new();
+  const rows = [["Time [ns]", "Impedance [Ohm]", "Lower Limit [Ohm]", "Upper Limit [Ohm]", "Status"]];
+  for (const p of state.tdrData.rows) {
+    const st = p.z < 45 ? "LOW (<45 Ohm - INFO)" : (p.z > 55 ? "HIGH (>55 Ohm - INFO)" : "WITHIN BAND");
+    rows.push([+p.tNs.toFixed(4), +p.z.toFixed(4), 45, 55, st]);
+  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "TDR_Data");
+  XLSX.writeFile(wb, `Valeo_GMSL2_TDR_Report_${Date.now()}.xlsx`);
+});
+
+
+</script>
+</body>
+</html>
