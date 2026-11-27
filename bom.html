@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Valeo – EBOM &amp; Internal AML Comparator</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --valeo-dark: #002D3A;
+    --valeo-darker: #001B24;
+    --valeo-green: #80C342;
+    --valeo-green-hover: #6FB033;
+    --bg-main: #F3F6F8;
+    --card-bg: #FFFFFF;
+    --border-col: #D6DFE5;
+    --text-main: #1A242B;
+    --text-muted: #5A6B75;
+
+    --add-bg: #D4EDDA;
+    --add-fg: #155724;
+    --rem-bg: #F8D7DA;
+    --rem-fg: #721C24;
+    --mod-bg: #FFF3CD;
+    --mod-fg: #856404;
+    --aml-bg: #D1ECF1;
+    --aml-fg: #0C5460;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  body { margin: 0; background: var(--bg-main); color: var(--text-main); }
+
+  /* Header */
+  .header-banner {
+    background: var(--valeo-dark);
+    color: #fff;
+    padding: 14px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  }
+  .brand-box { display: flex; align-items: center; gap: 16px; }
+  .valeo-logo {
+    color: var(--valeo-green);
+    font-family: 'Arial Black', sans-serif;
+    font-style: italic;
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+  }
+  .app-title { font-size: 19px; font-weight: 700; }
+  .app-sub { font-size: 12px; color: #B0BEC5; margin-top: 2px; }
+  .badge-pill {
+    background: var(--valeo-darker);
+    border: 1px solid var(--valeo-green);
+    color: var(--valeo-green);
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .container { max-width: 1560px; margin: 0 auto; padding: 16px 20px; }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-col);
+    border-radius: 8px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .card-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--valeo-dark);
+    margin-bottom: 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #E8EEF2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  /* Dropzones */
+  .dropzone {
+    border: 2px dashed #90A4AE;
+    border-radius: 8px;
+    padding: 18px;
+    background: #F8FAFC;
+    transition: 0.15s;
+    cursor: pointer;
+  }
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--valeo-green);
+    background: #F1F8E9;
+  }
+  .dropzone.loaded {
+    border-style: solid;
+    border-color: var(--valeo-dark);
+    background: #FFFFFF;
+  }
+  .dz-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .dz-tag {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--valeo-dark);
+    color: #fff;
+  }
+  .dz-tag.b { background: #005B73; }
+  .meta-box {
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: #263238;
+    background: #F1F5F8;
+    padding: 10px 12px;
+    border-radius: 6px;
+    line-height: 1.6;
+  }
+  .meta-box b { color: var(--valeo-dark); }
+
+  /* Controls */
+  .controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  button.btn {
+    padding: 8px 15px;
+    border-radius: 5px;
+    border: 1px solid #90A4AE;
+    background: #ECEFF1;
+    color: #1A242B;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button.btn:hover:not(:disabled) { filter: brightness(0.95); }
+  button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.btn-primary { background: var(--valeo-dark); color: #fff; border-color: var(--valeo-dark); }
+  button.btn-green { background: var(--valeo-green); color: #002029; border-color: var(--valeo-green); }
+  button.btn-blue { background: #E3F2FD; color: #0D47A1; border-color: #64B5F6; }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(3, 1fr); } }
+  .kpi-card {
+    background: #fff;
+    border: 1px solid var(--border-col);
+    border-radius: 7px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: 0.15s;
+    border-left: 4px solid #90A4AE;
+  }
+  .kpi-card:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,0.06); }
+  .kpi-card.active-filter { ring: 2px solid var(--valeo-dark); background: #F7FAFC; }
+  .kpi-card.k-add { border-left-color: #28A745; }
+  .kpi-card.k-rem { border-left-color: #DC3545; }
+  .kpi-card.k-mod { border-left-color: #FFC107; }
+  .kpi-card.k-aml { border-left-color: #17A2B8; }
+  .kpi-card.k-same { border-left-color: #6C757D; }
+  .kpi-lbl { font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
+  .kpi-val { font-size: 24px; font-weight: 800; color: var(--valeo-dark); margin-top: 2px; font-family: 'Consolas', monospace; }
+
+  /* Filter & Search Bar */
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .filter-bar input[type="text"], .filter-bar select {
+    padding: 7px 10px;
+    border: 1px solid #B8C7D0;
+    border-radius: 5px;
+    font-size: 13px;
+  }
+  .sub-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+    border-bottom: 2px solid var(--valeo-dark);
+    padding-bottom: 6px;
+  }
+  .sub-tab {
+    padding: 7px 14px;
+    border-radius: 5px;
+    border: 1px solid #B8C7D0;
+    background: #E4EBEF;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .sub-tab.active {
+    background: var(--valeo-dark);
+    color: #fff;
+    border-color: var(--valeo-dark);
+  }
+
+  /* Tables */
+  .tbl-wrap {
+    max-height: 580px;
+    overflow: auto;
+    border: 1px solid var(--border-col);
+    border-radius: 6px;
+  }
+  table.diff-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  table.diff-tbl th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--valeo-dark);
+    color: #fff;
+    padding: 9px 8px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  table.diff-tbl td {
+    border-bottom: 1px solid #E2E8EE;
+    border-right: 1px solid #EDF2F6;
+    padding: 7px 8px;
+    vertical-align: top;
+  }
+  tr.st-ADDED { background: #F1F9F3; }
+  tr.st-REMOVED { background: #FDF2F3; }
+  tr.st-MODIFIED { background: #FFFDF2; }
+  tr.st-AML_CHANGED { background: #F2FAFC; }
+
+  .pill {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: 800;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .pill-ADDED { background: var(--add-bg); color: var(--add-fg); }
+  .pill-REMOVED { background: var(--rem-bg); color: var(--rem-fg); }
+  .pill-MODIFIED { background: var(--mod-bg); color: var(--mod-fg); }
+  .pill-AML_CHANGED { background: var(--aml-bg); color: var(--aml-fg); }
+  .pill-UNCHANGED { background: #E9ECEF; color: #495057; }
+
+  .mono { font-family: 'Consolas', monospace; }
+  .des-add { color: #007E33; font-weight: 700; background: #E8F5E9; padding: 1px 4px; border-radius: 3px; display: inline-block; margin: 1px; }
+  .des-rem { color: #B81D13; font-weight: 700; background: #FFEBEE; padding: 1px 4px; border-radius: 3px; text-decoration: line-through; display: inline-block; margin: 1px; }
+  .des-same { color: #455A64; font-size: 11.5px; }
+  .diff-old { color: #B81D13; text-decoration: line-through; font-size: 11.5px; }
+  .diff-new { color: #007E33; font-weight: 700; }
+  .aml-item { font-size: 11.5px; margin-bottom: 3px; padding: 2px 5px; border-radius: 3px; background: #F4F7F9; }
+  .aml-item.added { background: #D4EDDA; color: #155724; font-weight: 600; }
+  .aml-item.removed { background: #F8D7DA; color: #721C24; text-decoration: line-through; }
+</style>
+</head>
+<body>
+
+<div class="header-banner">
+  <div class="brand-box">
+    <div class="valeo-logo">Valeo</div>
+    <div>
+      <div class="app-title">EBOM &amp; Internal AML Comparator</div>
+      <div class="app-sub">Porównywarka rewizji BOM (Feeder Codes, Ref Designators, Qty oraz źródła AML / MPN)</div>
+    </div>
+  </div>
+  <div class="badge-pill">100% Browser-Based &bull; Valeo Internal_AML Ready</div>
+</div>
+
+<div class="container">
+  <!-- UPLOAD SECTION -->
+  <div class="card">
+    <div class="card-title">
+      <span>1. Wgraj dwie rewizje pliku BOM (.xlsx / .xls / .csv)</span>
+      <div class="btn-group">
+        <button class="btn" id="btnSwapBoms" disabled>&#8646; Zamień miejscami (A &#8596; B)</button>
+        <button class="btn btn-green" id="btnCompare" disabled>&#9654; Porównaj BOM A vs BOM B</button>
+        <button class="btn btn-blue" id="btnExportXlsx" disabled>&#128190; Eksportuj Raport Różnic (.xlsx)</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="dropzone" id="dzA" onclick="document.getElementById('fileBomA').click()">
+        <div class="dz-header">
+          <span class="dz-tag">BOM A (Rewizja bazowa / Starsza)</span>
+          <input type="file" id="fileBomA" accept=".xlsx,.xls,.csv" style="display:none;" />
+          <span id="fileNameA" class="mono" style="font-size:12px; color:#52646E;">Kliknij lub upuść plik .xlsx</span>
+        </div>
+        <div class="meta-box" id="metaA">Nie załadowano pliku BOM A.</div>
+      </div>
+
+      <div class="dropzone" id="dzB" onclick="document.getElementById('fileBomB').click()">
+        <div class="dz-header">
+          <span class="dz-tag b">BOM B (Rewizja nowa / Docelowa)</span>
+          <input type="file" id="fileBomB" accept=".xlsx,.xls,.csv" style="display:none;" />
+          <span id="fileNameB" class="mono" style="font-size:12px; color:#52646E;">Kliknij lub upuść plik .xlsx</span>
+        </div>
+        <div class="meta-box" id="metaB">Nie załadowano pliku BOM B.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTS SECTION -->
+  <div id="resultsSection" style="display:none;">
+    <div class="kpi-grid">
+      <div class="kpi-card active-filter" data-filter="ALL">
+        <div class="kpi-lbl">Wszystkie pozycje</div>
+        <div class="kpi-val" id="kpiAll">0</div>
+      </div>
+      <div class="kpi-card k-add" data-filter="ADDED">
+        <div class="kpi-lbl">Dodane (Nowe)</div>
+        <div class="kpi-val" id="kpiAdd" style="color:#155724;">0</div>
+      </div>
+      <div class="kpi-card k-rem" data-filter="REMOVED">
+        <div class="kpi-lbl">Usunięte</div>
+        <div class="kpi-val" id="kpiRem" style="color:#721C24;">0</div>
+      </div>
+      <div class="kpi-card k-mod" data-filter="MODIFIED">
+        <div class="kpi-lbl">Zmienione (EBOM / Qty / Ref)</div>
+        <div class="kpi-val" id="kpiMod" style="color:#856404;">0</div>
+      </div>
+      <div class="kpi-card k-aml" data-filter="AML_CHANGED">
+        <div class="kpi-lbl">Zmiany AML / MPN</div>
+        <div class="kpi-val" id="kpiAml" style="color:#0C5460;">0</div>
+      </div>
+      <div class="kpi-card k-same" data-filter="UNCHANGED">
+        <div class="kpi-lbl">Bez zmian</div>
+        <div class="kpi-val" id="kpiSame" style="color:#5A6B75;">0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sub-tabs">
+        <button class="sub-tab active" data-view="view-ebom">Widok 1: Porównanie po Feeder Code (EBOM + AML)</button>
+        <button class="sub-tab" data-view="view-des">Widok 2: Porównanie po Ref Designator (per komponent PCB)</button>
+        <button class="sub-tab" data-view="view-aml">Widok 3: Szczegółowe różnice dostawców / MPN (FBOM)</button>
+      </div>
+
+      <div class="filter-bar">
+        <label>Filtr statusu:</label>
+        <select id="selStatusFilter">
+          <option value="CHANGES_ONLY" selected>Tylko różnice (Dodane / Usunięte / Zmienione / AML)</option>
+          <option value="ALL">Wszystkie pozycje (wraz z niezmienionymi)</option>
+          <option value="ADDED">Tylko ADDED (Dodane)</option>
+          <option value="REMOVED">Tylko REMOVED (Usunięte)</option>
+          <option value="MODIFIED">Tylko MODIFIED (Zmienione EBOM)</option>
+          <option value="AML_CHANGED">Tylko AML_CHANGED (Zmienieni dostawcy/MPN)</option>
+          <option value="UNCHANGED">Tylko UNCHANGED (Bez zmian)</option>
+        </select>
+
+        <label>Typ komponentu:</label>
+        <select id="selTypeFilter">
+          <option value="ALL">Wszystkie typy</option>
+        </select>
+
+        <input type="text" id="inSearch" placeholder="Szukaj (Feeder Code, Designator np. 2C8, MPN, Supplier, opis)..." style="min-width:340px; flex:1;" />
+      </div>
+
+      <!-- VIEW 1: FEEDER CODE LEVEL -->
+      <div id="view-ebom" class="view-pane">
+        <div class="tbl-wrap">
+          <table class="diff-tbl" id="tblEbom">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Feeder Code Name</th>
+                <th>Type</th>
+                <th>Feeder Code Description (A &rarr; B)</th>
+                <th>Qty (A &rarr; B)</th>
+                <th>Różnice Ref Designator</th>
+                <th>Zmiany w AML / Dostawcy / MPN</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VIEW 2: REF DESIGNATOR LEVEL -->
+      <div id="view-des" class="view-pane" style="display:none;">
+        <div class="tbl-wrap">
+          <table class="diff-tbl" id="tblDes">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Ref Designator</th>
+                <th>Type</th>
+                <th>Feeder Code (BOM A)</th>
+                <th>Opis (BOM A)</th>
+                <th>Feeder Code (BOM B)</th>
+                <th>Opis (BOM B)</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VIEW 3: AML / MPN LEVEL -->
+      <div id="view-aml" class="view-pane" style="display:none;">
+        <div class="tbl-wrap">
+          <table class="diff-tbl" id="tblAml">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Feeder Code Name</th>
+                <th>Ref Designator</th>
+                <th>Source Reference</th>
+                <th>Supplier</th>
+                <th>MPN (Ordering number)</th>
+                <th>Qualification / Purchasing Status</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const appState = {
+  bomA: null,
+  bomB: null,
+  diffEbom: [],
+  diffDes: [],
+  diffAml: [],
+  activeView: "view-ebom",
+};
+
+// =============================================================================
+// VALEO INTERNAL_AML & GENERIC BOM PARSER
+// =============================================================================
+function normStr(v) {
+  if (v === null || v === undefined) return "";
+  return String(v).trim();
+}
+
+function parseDesignators(raw) {
+  const s = normStr(raw);
+  if (!s) return [];
+  // Handles space-separated ("1C13 1C5 2C10") as well as comma/semicolon-separated ("C1, C2; C3")
+  const tokens = s.split(/[\s,;]+/).map(t => t.trim()).filter(Boolean);
+  return [...new Set(tokens)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+}
+
+function parseBomWorkbook(arrayBuffer, fileName) {
+  const wb = XLSX.read(arrayBuffer, { type: "array" });
+  const sheetName = wb.SheetNames.includes("Internal_AML") ? "Internal_AML" : wb.SheetNames[0];
+  const ws = wb.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+
+  // 1. Extract metadata from top rows (rows 0..7)
+  const meta = {
+    fileName,
+    sheetName,
+    teamName: "",
+    projectDesc: "",
+    partName: "",
+    genDate: "",
+  };
+  let headerRowIdx = -1;
+  for (let r = 0; r < Math.min(20, rows.length); r++) {
+    const firstCell = normStr(rows[r][0]);
+    if (firstCell.startsWith("Team Name")) meta.teamName = firstCell.split(":").slice(1).join(":").trim();
+    else if (firstCell.startsWith("Team Description")) meta.projectDesc = firstCell.split(":").slice(1).join(":").trim();
+    else if (firstCell.startsWith("Engineering Part Name")) meta.partName = firstCell.split(":").slice(1).join(":").trim();
+    else if (firstCell.startsWith("AML Generation Date")) meta.genDate = firstCell.split(":").slice(1).join(":").trim();
+
+    const rowUpper = rows[r].map(c => normStr(c).toUpperCase());
+    if (rowUpper.some(c => c.includes("FEEDER CODE NAME") || c.includes("REF DESIGNATOR") || c.includes("DESIGNATOR"))) {
+      headerRowIdx = r;
+      break;
+    }
+  }
+
+  if (headerRowIdx < 0) {
+    throw new Error(`Nie znaleziono wiersza nagłówków (Feeder Code Name / Ref Designator) w pliku ${fileName}.`);
+  }
+
+  // 2. Map column indices dynamically (strips trailing spaces and footnote numbers like 'MPN (Ordering number)1')
+  const headers = rows[headerRowIdx].map(h => normStr(h));
+  const findCol = (patterns) => {
+    for (const pat of patterns) {
+      const idx = headers.findIndex(h => h.toLowerCase().includes(pat.toLowerCase()));
+      if (idx >= 0) return idx;
+    }
+    return -1;
+  };
+
+  const colMap = {
+    feederCode: findCol(["Feeder Code Name", "Part Number", "Valeo Part", "Component"]),
+    type: findCol(["Type", "Category"]),
+    feederDesc: findCol(["Feeder Code Description", "Description"]),
+    qty: findCol(["Qty", "Quantity"]),
+    refDes: findCol(["Ref Designator", "Designator", "Reference"]),
+    ecStatus: findCol(["EC Standardization Status"]),
+    recStatus: findCol(["Recommendation Status"]),
+    srcRef: findCol(["Source Reference"]),
+    srcDesc: findCol(["Source Description"]),
+    supplier: findCol(["Supplier", "Manufacturer"]),
+    mpn: findCol(["MPN"]),
+    qualStatus: findCol(["Qualification Status"]),
+    purchStatus: findCol(["Purchasing Status"]),
+    engPart: findCol(["Engineering Part Name"]),
+  };
+
+  // 3. Group rows by Feeder Code Name (handling Valeo 1-to-many EBOM -> AML structure & ignoring 'Notes :')
+  const components = new Map(); // key -> component object
+  const designatorMap = new Map(); // refDes -> { feederCode, type, desc }
+  let currentKey = null;
+
+  for (let r = headerRowIdx + 1; r < rows.length; r++) {
+    const row = rows[r];
+    const c0 = normStr(row[0]);
+    if (!c0 && row.every(cell => normStr(cell) === "")) continue;
+    // Stop at Valeo footer notes ("Notes :")
+    if (c0.toLowerCase().startsWith("notes")) break;
+
+    const rawFeeder = colMap.feederCode >= 0 ? normStr(row[colMap.feederCode]) : "";
+    const rawDes = colMap.refDes >= 0 ? normStr(row[colMap.refDes]) : "";
+    const rawDesc = colMap.feederDesc >= 0 ? normStr(row[colMap.feederDesc]) : "";
+    const rawType = colMap.type >= 0 ? normStr(row[colMap.type]) : "";
+    const rawQty = colMap.qty >= 0 ? row[colMap.qty] : "";
+
+    const key = rawFeeder || currentKey || `ROW_${r}`;
+    if (rawFeeder) currentKey = rawFeeder;
+
+    if (!components.has(key)) {
+      const desList = parseDesignators(rawDes);
+      const parsedQty = (rawQty !== "" && !isNaN(Number(rawQty))) ? Number(rawQty) : desList.length;
+      components.set(key, {
+        feederCode: key,
+        type: rawType,
+        desc: rawDesc,
+        qty: parsedQty,
+        designators: desList,
+        ecStatus: colMap.ecStatus >= 0 ? normStr(row[colMap.ecStatus]) : "",
+        recStatus: colMap.recStatus >= 0 ? normStr(row[colMap.recStatus]) : "",
+        aml: [],
+      });
+      for (const d of desList) {
+        designatorMap.set(d, { feederCode: key, type: rawType, desc: rawDesc });
+      }
+    } else {
+      // If additional designators appear on continuation rows, merge them
+      const comp = components.get(key);
+      if (comp.qty === 0 && rawQty !== "" && !isNaN(Number(rawQty))) {
+        comp.qty = Number(rawQty);
+      }
+      for (const d of parseDesignators(rawDes)) {
+        if (!comp.designators.includes(d)) {
+          comp.designators.push(d);
+          designatorMap.set(d, { feederCode: key, type: comp.type, desc: comp.desc });
+        }
+      }
+      comp.designators.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+    }
+
+    // Extract AML / FBOM manufacturer row if Supplier or MPN or Source Reference is present
+    const supplier = colMap.supplier >= 0 ? normStr(row[colMap.supplier]) : "";
+    const mpn = colMap.mpn >= 0 ? normStr(row[colMap.mpn]) : "";
+    const srcRef = colMap.srcRef >= 0 ? normStr(row[colMap.srcRef]) : "";
+    const qualStatus = colMap.qualStatus >= 0 ? normStr(row[colMap.qualStatus]) : "";
+    const purchStatus = colMap.purchStatus >= 0 ? normStr(row[colMap.purchStatus]) : "";
+
+    if (supplier || mpn || srcRef) {
+      components.get(key).aml.push({
+        srcRef,
+        supplier,
+        mpn,
+        qualStatus,
+        purchStatus,
+        uid: `${supplier}||${mpn}||${srcRef}`,
+      });
+    }
+  }
+
+  let totalPlacements = 0;
+  let totalAmlRows = 0;
+  for (const c of components.values()) {
+    totalPlacements += c.qty;
+    totalAmlRows += c.aml.length;
+  }
+
+  return { meta, components, designatorMap, totalPlacements, totalAmlRows };
+}
+
+// =============================================================================
+// FILE UPLOAD & DRAG-AND-DROP HANDLERS
+// =============================================================================
+function renderMetaBox(boxId, bom) {
+  const m = bom.meta;
+  document.getElementById(boxId).innerHTML = `
+    <div><b>Projekt:</b> ${m.teamName || "N/A"} ${m.projectDesc ? `(${m.projectDesc})` : ""}</div>
+    <div><b>Part / Rewizja:</b> <span class="mono">${m.partName || m.fileName}</span> | <b>Data AML:</b> ${m.genDate || "N/A"}</div>
+    <div><b>Unikalne Feeder Codes:</b> ${bom.components.size} | <b>Suma Qty (PCB):</b> ${bom.totalPlacements} | <b>Pozycje AML (MPN):</b> ${bom.totalAmlRows}</div>
+  `;
+}
+
+async function handleFileLoad(file, side) {
+  if (!file) return;
+  try {
+    const buf = await file.arrayBuffer();
+    const parsed = parseBomWorkbook(buf, file.name);
+    if (side === "A") {
+      appState.bomA = parsed;
+      document.getElementById("fileNameA").textContent = file.name;
+      document.getElementById("dzA").classList.add("loaded");
+      renderMetaBox("metaA", parsed);
+    } else {
+      appState.bomB = parsed;
+      document.getElementById("fileNameB").textContent = file.name;
+      document.getElementById("dzB").classList.add("loaded");
+      renderMetaBox("metaB", parsed);
+    }
+    const bothReady = Boolean(appState.bomA && appState.bomB);
+    document.getElementById("btnCompare").disabled = !bothReady;
+    document.getElementById("btnSwapBoms").disabled = !bothReady;
+    if (bothReady) runBomComparison();
+  } catch (err) {
+    alert("Błąd wczytywania pliku BOM: " + err.message);
+  }
+}
+
+document.getElementById("fileBomA").addEventListener("change", e => handleFileLoad(e.target.files[0], "A"));
+document.getElementById("fileBomB").addEventListener("change", e => handleFileLoad(e.target.files[0], "B"));
+
+["dzA", "dzB"].forEach((dzId, idx) => {
+  const el = document.getElementById(dzId);
+  const side = idx === 0 ? "A" : "B";
+  el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("dragover"); });
+  el.addEventListener("dragleave", () => el.classList.remove("dragover"));
+  el.addEventListener("drop", e => {
+    e.preventDefault();
+    el.classList.remove("dragover");
+    if (e.dataTransfer.files.length) handleFileLoad(e.dataTransfer.files[0], side);
+  });
+});
+
+document.getElementById("btnSwapBoms").addEventListener("click", () => {
+  if (!appState.bomA || !appState.bomB) return;
+  const tmp = appState.bomA;
+  appState.bomA = appState.bomB;
+  appState.bomB = tmp;
+  document.getElementById("fileNameA").textContent = appState.bomA.meta.fileName;
+  document.getElementById("fileNameB").textContent = appState.bomB.meta.fileName;
+  renderMetaBox("metaA", appState.bomA);
+  renderMetaBox("metaB", appState.bomB);
+  runBomComparison();
+});
+
+// =============================================================================
+// COMPARISON ENGINE (EBOM + DESIGNATORS + AML/MPN)
+// =============================================================================
+function runBomComparison() {
+  const A = appState.bomA;
+  const B = appState.bomB;
+  if (!A || !B) return;
+
+  const allCodes = [...new Set([...A.components.keys(), ...B.components.keys()])].sort();
+  const diffEbom = [];
+  const diffAml = [];
+  const typesSet = new Set();
+
+  let cntAdd = 0, cntRem = 0, cntMod = 0, cntAml = 0, cntSame = 0;
+
+  for (const code of allCodes) {
+    const cA = A.components.get(code);
+    const cB = B.components.get(code);
+    const compType = (cB?.type || cA?.type || "Other");
+    if (compType) typesSet.add(compType);
+
+    if (!cA && cB) {
+      cntAdd++;
+      diffEbom.push({
+        status: "ADDED",
+        feederCode: code,
+        type: cB.type,
+        descA: "—",
+        descB: cB.desc,
+        qtyA: 0,
+        qtyB: cB.qty,
+        addedDes: cB.designators,
+        removedDes: [],
+        sameDes: [],
+        amlAdded: cB.aml,
+        amlRemoved: [],
+        amlOtherChanges: [],
+        notes: "Nowy komponent dodany w BOM B",
+      });
+      for (const m of cB.aml) {
+        diffAml.push({ status: "ADDED", feederCode: code, refDes: cB.designators.join(" "), ...m });
+      }
+    } else if (cA && !cB) {
+      cntRem++;
+      diffEbom.push({
+        status: "REMOVED",
+        feederCode: code,
+        type: cA.type,
+        descA: cA.desc,
+        descB: "—",
+        qtyA: cA.qty,
+        qtyB: 0,
+        addedDes: [],
+        removedDes: cA.designators,
+        sameDes: [],
+        amlAdded: [],
+        amlRemoved: cA.aml,
+        amlOtherChanges: [],
+        notes: "Komponent usunięty z BOM B",
+      });
+      for (const m of cA.aml) {
+        diffAml.push({ status: "REMOVED", feederCode: code, refDes: cA.designators.join(" "), ...m });
+      }
+    } else {
+      // Present in both BOM A and BOM B — check EBOM fields & AML sources
+      const addedDes = cB.designators.filter(d => !cA.designators.includes(d));
+      const removedDes = cA.designators.filter(d => !cB.designators.includes(d));
+      const sameDes = cB.designators.filter(d => cA.designators.includes(d));
+
+      const descChanged = cA.desc !== cB.desc;
+      const qtyChanged = cA.qty !== cB.qty;
+      const desChanged = addedDes.length > 0 || removedDes.length > 0;
+      const ebomChanged = descChanged || qtyChanged || desChanged;
+
+      const mapA = new Map(cA.aml.map(x => [x.uid, x]));
+      const mapB = new Map(cB.aml.map(x => [x.uid, x]));
+      const amlAdded = cB.aml.filter(x => !mapA.has(x.uid));
+      const amlRemoved = cA.aml.filter(x => !mapB.has(x.uid));
+      const amlOtherChanges = [];
+
+      for (const [uid, itemB] of mapB.entries()) {
+        const itemA = mapA.get(uid);
+        if (itemA) {
+          if (itemA.qualStatus !== itemB.qualStatus || itemA.purchStatus !== itemB.purchStatus) {
+            amlOtherChanges.push({
+              supplier: itemB.supplier,
+              mpn: itemB.mpn,
+              detail: `Qual: ${itemA.qualStatus || "-"} -> ${itemB.qualStatus || "-"} | Purch: ${itemA.purchStatus || "-"} -> ${itemB.purchStatus || "-"}`,
+            });
+          }
+        }
+      }
+
+      const amlChanged = amlAdded.length > 0 || amlRemoved.length > 0 || amlOtherChanges.length > 0;
+
+      let status = "UNCHANGED";
+      if (ebomChanged) { status = "MODIFIED"; cntMod++; }
+      else if (amlChanged) { status = "AML_CHANGED"; cntAml++; }
+      else { cntSame++; }
+
+      diffEbom.push({
+        status,
+        feederCode: code,
+        type: cB.type || cA.type,
+        descA: cA.desc,
+        descB: cB.desc,
+        qtyA: cA.qty,
+        qtyB: cB.qty,
+        addedDes,
+        removedDes,
+        sameDes,
+        amlAdded,
+        amlRemoved,
+        amlOtherChanges,
+      });
+
+      const refStr = cB.designators.join(" ");
+      for (const m of amlAdded) diffAml.push({ status: "ADDED", feederCode: code, refDes: refStr, ...m });
+      for (const m of amlRemoved) diffAml.push({ status: "REMOVED", feederCode: code, refDes: refStr, ...m });
+      for (const m of cB.aml) {
+        if (mapA.has(m.uid)) {
+          const prev = mapA.get(m.uid);
+          const stAml = (prev.qualStatus !== m.qualStatus || prev.purchStatus !== m.purchStatus) ? "MODIFIED" : "UNCHANGED";
+          diffAml.push({
+            status: stAml,
+            feederCode: code,
+            refDes: refStr,
+            srcRef: m.srcRef,
+            supplier: m.supplier,
+            mpn: m.mpn,
+            qualStatus: stAml === "MODIFIED" ? `${prev.qualStatus} -> ${m.qualStatus}` : m.qualStatus,
+            purchStatus: stAml === "MODIFIED" ? `${prev.purchStatus} -> ${m.purchStatus}` : m.purchStatus,
+          });
+        }
+      }
+    }
+  }
+
+  // Per-Ref-Designator comparison
+  const allDes = [...new Set([...A.designatorMap.keys(), ...B.designatorMap.keys()])]
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+  const diffDes = allDes.map(d => {
+    const infoA = A.designatorMap.get(d);
+    const infoB = B.designatorMap.get(d);
+    let status = "UNCHANGED";
+    if (!infoA && infoB) status = "ADDED";
+    else if (infoA && !infoB) status = "REMOVED";
+    else if (infoA.feederCode !== infoB.feederCode || infoA.desc !== infoB.desc) status = "MODIFIED";
+    return { status, refDes: d, infoA, infoB };
+  });
+
+  appState.diffEbom = diffEbom;
+  appState.diffDes = diffDes;
+  appState.diffAml = diffAml;
+
+  // Update KPIs & Type filter
+  document.getElementById("kpiAll").textContent = diffEbom.length;
+  document.getElementById("kpiAdd").textContent = cntAdd;
+  document.getElementById("kpiRem").textContent = cntRem;
+  document.getElementById("kpiMod").textContent = cntMod;
+  document.getElementById("kpiAml").textContent = cntAml;
+  document.getElementById("kpiSame").textContent = cntSame;
+
+  const typeSel = document.getElementById("selTypeFilter");
+  typeSel.innerHTML = `<option value="ALL">Wszystkie typy (${typesSet.size})</option>` +
+    [...typesSet].sort().map(t => `<option value="${t}">${t}</option>`).join("");
+
+  document.getElementById("resultsSection").style.display = "block";
+  document.getElementById("btnExportXlsx").disabled = false;
+  renderTables();
+}
+
+document.getElementById("btnCompare").addEventListener("click", runBomComparison);
+
+// =============================================================================
+// RENDERING TABLES & FILTERS
+// =============================================================================
+function matchesStatusFilter(itemStatus, filterVal) {
+  if (filterVal === "ALL") return true;
+  if (filterVal === "CHANGES_ONLY") return itemStatus !== "UNCHANGED";
+  return itemStatus === filterVal;
+}
+
+function renderTables() {
+  const stFilter = document.getElementById("selStatusFilter").value;
+  const typeFilter = document.getElementById("selTypeFilter").value;
+  const q = document.getElementById("inSearch").value.trim().toLowerCase();
+
+  // 1. Render Feeder Code (EBOM + AML) table
+  const tbodyEbom = document.querySelector("#tblEbom tbody");
+  tbodyEbom.innerHTML = "";
+  for (const r of appState.diffEbom) {
+    if (!matchesStatusFilter(r.status, stFilter)) continue;
+    if (typeFilter !== "ALL" && r.type !== typeFilter) continue;
+
+    const hay = `${r.feederCode} ${r.type} ${r.descA} ${r.descB} ${r.addedDes.join(" ")} ${r.removedDes.join(" ")} ${r.sameDes.join(" ")} ${r.amlAdded.map(x => x.supplier + " " + x.mpn).join(" ")} ${r.amlRemoved.map(x => x.supplier + " " + x.mpn).join(" ")}`.toLowerCase();
+    if (q && !hay.includes(q)) continue;
+
+    const descHtml = (r.status === "ADDED")
+      ? `<span class="diff-new">${r.descB}</span>`
+      : (r.status === "REMOVED")
+        ? `<span class="diff-old">${r.descA}</span>`
+        : (r.descA !== r.descB)
+          ? `<div class="diff-old">${r.descA}</div><div class="diff-new">${r.descB}</div>`
+          : r.descB;
+
+    const qtyDelta = r.qtyB - r.qtyA;
+    const qtyHtml = (r.qtyA === r.qtyB)
+      ? `<b>${r.qtyB}</b>`
+      : `<b>${r.qtyA} &rarr; ${r.qtyB}</b> <span class="${qtyDelta > 0 ? 'des-add' : 'des-rem'}">(${qtyDelta > 0 ? '+' + qtyDelta : qtyDelta})</span>`;
+
+    let desHtml = "";
+    if (r.addedDes.length) desHtml += r.addedDes.map(d => `<span class="des-add">+${d}</span>`).join(" ") + " ";
+    if (r.removedDes.length) desHtml += r.removedDes.map(d => `<span class="des-rem">-${d}</span>`).join(" ") + " ";
+    if (r.sameDes.length) {
+      const preview = r.sameDes.length > 10 ? r.sameDes.slice(0, 10).join(" ") + ` (+${r.sameDes.length - 10})` : r.sameDes.join(" ");
+      desHtml += `<div class="des-same">${preview}</div>`;
+    }
+
+    let amlHtml = "";
+    for (const a of r.amlAdded) amlHtml += `<div class="aml-item added">+ [AML] ${a.supplier} | <b>${a.mpn}</b> (${a.qualStatus || "-"})</div>`;
+    for (const a of r.amlRemoved) amlHtml += `<div class="aml-item removed">- [AML] ${a.supplier} | <b>${a.mpn}</b></div>`;
+    for (const a of r.amlOtherChanges) amlHtml += `<div class="aml-item">~ ${a.supplier} <b>${a.mpn}</b>: ${a.detail}</div>`;
+    if (!amlHtml) amlHtml = `<span style="color:#888; font-size:11.5px;">Bez zmian w AML</span>`;
+
+    const tr = document.createElement("tr");
+    tr.className = `st-${r.status}`;
+    tr.innerHTML = `
+      <td><span class="pill pill-${r.status}">${r.status}</span></td>
+      <td class="mono"><b>${r.feederCode}</b></td>
+      <td>${r.type}</td>
+      <td>${descHtml}</td>
+      <td class="mono" style="white-space:nowrap;">${qtyHtml}</td>
+      <td class="mono">${desHtml || "—"}</td>
+      <td>${amlHtml}</td>
+    `;
+    tbodyEbom.appendChild(tr);
+  }
+
+  // 2. Render Per-Designator table
+  const tbodyDes = document.querySelector("#tblDes tbody");
+  tbodyDes.innerHTML = "";
+  for (const d of appState.diffDes) {
+    if (!matchesStatusFilter(d.status, stFilter)) continue;
+    const tVal = d.infoB?.type || d.infoA?.type || "";
+    if (typeFilter !== "ALL" && tVal !== typeFilter) continue;
+    const hay = `${d.refDes} ${tVal} ${d.infoA?.feederCode || ""} ${d.infoA?.desc || ""} ${d.infoB?.feederCode || ""} ${d.infoB?.desc || ""}`.toLowerCase();
+    if (q && !hay.includes(q)) continue;
+
+    const tr = document.createElement("tr");
+    tr.className = `st-${d.status}`;
+    tr.innerHTML = `
+      <td><span class="pill pill-${d.status}">${d.status}</span></td>
+      <td class="mono"><b>${d.refDes}</b></td>
+      <td>${tVal}</td>
+      <td class="mono">${d.infoA ? d.infoA.feederCode : "—"}</td>
+      <td>${d.infoA ? d.infoA.desc : "—"}</td>
+      <td class="mono">${d.infoB ? d.infoB.feederCode : "—"}</td>
+      <td>${d.infoB ? d.infoB.desc : "—"}</td>
+    `;
+    tbodyDes.appendChild(tr);
+  }
+
+  // 3. Render AML / MPN table
+  const tbodyAml = document.querySelector("#tblAml tbody");
+  tbodyAml.innerHTML = "";
+  for (const a of appState.diffAml) {
+    if (!matchesStatusFilter(a.status, stFilter)) continue;
+    const hay = `${a.feederCode} ${a.refDes} ${a.srcRef} ${a.supplier} ${a.mpn} ${a.qualStatus} ${a.purchStatus}`.toLowerCase();
+    if (q && !hay.includes(q)) continue;
+
+    const tr = document.createElement("tr");
+    tr.className = `st-${a.status}`;
+    tr.innerHTML = `
+      <td><span class="pill pill-${a.status}">${a.status}</span></td>
+      <td class="mono"><b>${a.feederCode}</b></td>
+      <td class="mono" style="font-size:11.5px;">${a.refDes}</td>
+      <td class="mono">${a.srcRef}</td>
+      <td><b>${a.supplier}</b></td>
+      <td class="mono"><b>${a.mpn}</b></td>
+      <td>${a.qualStatus || "-"} / ${a.purchStatus || "-"}</td>
+    `;
+    tbodyAml.appendChild(tr);
+  }
+}
+
+document.getElementById("selStatusFilter").addEventListener("change", renderTables);
+document.getElementById("selTypeFilter").addEventListener("change", renderTables);
+document.getElementById("inSearch").addEventListener("input", renderTables);
+
+// KPI card quick-filter clicks
+document.querySelectorAll(".kpi-card").forEach(card => {
+  card.addEventListener("click", () => {
+    document.querySelectorAll(".kpi-card").forEach(c => c.classList.remove("active-filter"));
+    card.classList.add("active-filter");
+    const f = card.dataset.filter;
+    document.getElementById("selStatusFilter").value = f === "ALL" ? "ALL" : f;
+    renderTables();
+  });
+});
+
+// Sub-view switching
+document.querySelectorAll(".sub-tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".sub-tab").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".view-pane").forEach(p => p.style.display = "none");
+    btn.classList.add("active");
+    appState.activeView = btn.dataset.view;
+    document.getElementById(btn.dataset.view).style.display = "block";
+  });
+});
+
+// =============================================================================
+// EXCEL REPORT EXPORT (.XLSX)
+// =============================================================================
+document.getElementById("btnExportXlsx").addEventListener("click", () => {
+  if (!appState.diffEbom.length || typeof XLSX === "undefined") return;
+  const wb = XLSX.utils.book_new();
+
+  const summaryRows = [
+    ["VALEO BOM & INTERNAL AML COMPARISON REPORT"],
+    ["BOM A (Base)", appState.bomA.meta.fileName, appState.bomA.meta.partName, appState.bomA.meta.genDate],
+    ["BOM B (New)", appState.bomB.meta.fileName, appState.bomB.meta.partName, appState.bomB.meta.genDate],
+    [],
+    ["Status", "Feeder Code Name", "Type", "Description (BOM A)", "Description (BOM B)", "Qty A", "Qty B", "Delta Qty", "Added Designators (+)", "Removed Designators (-)", "Added AML (Supplier | MPN)", "Removed AML (Supplier | MPN)"],
+  ];
+  for (const r of appState.diffEbom) {
+    summaryRows.push([
+      r.status,
+      r.feederCode,
+      r.type,
+      r.descA,
+      r.descB,
+      r.qtyA,
+      r.qtyB,
+      r.qtyB - r.qtyA,
+      r.addedDes.join(" "),
+      r.removedDes.join(" "),
+      r.amlAdded.map(x => `${x.supplier}: ${x.mpn}`).join("; "),
+      r.amlRemoved.map(x => `${x.supplier}: ${x.mpn}`).join("; "),
+    ]);
+  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), "EBOM_Diff_Summary");
+
+  const desRows = [["Status", "Ref Designator", "Type", "Feeder Code (BOM A)", "Description (BOM A)", "Feeder Code (BOM B)", "Description (BOM B)"]];
+  for (const d of appState.diffDes) {
+    desRows.push([
+      d.status,
+      d.refDes,
+      d.infoB?.type || d.infoA?.type || "",
+      d.infoA?.feederCode || "",
+      d.infoA?.desc || "",
+      d.infoB?.feederCode || "",
+      d.infoB?.desc || "",
+    ]);
+  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(desRows), "Ref_Designator_Diff");
+
+  const amlRows = [["Status", "Feeder Code Name", "Ref Designators", "Source Reference", "Supplier", "MPN", "Qualification Status", "Purchasing Status"]];
+  for (const a of appState.diffAml) {
+    amlRows.push([a.status, a.feederCode, a.refDes, a.srcRef, a.supplier, a.mpn, a.qualStatus, a.purchStatus]);
+  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(amlRows), "AML_MPN_Diff");
+
+  XLSX.writeFile(wb, `Valeo_BOM_Diff_Report_${Date.now()}.xlsx`);
+});
+</script>
+</body>
+</html>
